@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claw Keyboard - AI 时代的键盘</title>
+  <meta name="description" content="Claw Keyboard - 为 AI 编程时代而生的智能键盘">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⌨</text></svg>">
+
+  <!-- Tailwind CSS 4 Browser -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <!-- Alpine.js Intersect Plugin (must load before Alpine core) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/intersect@3/dist/cdn.min.js"></script>
+  <!-- Alpine.js 3.15 -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.15/dist/cdn.min.js"></script>
+
+  <!-- htmx 2.0 -->
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0/dist/htmx.min.js"></script>
+
+  <!-- Tailwind v4 Theme -->
+  <style type="text/tailwindcss">
+    @theme {
+      --color-claw: #6c5ce7;
+      --color-claw-light: #a29bfe;
+      --color-claw-dark: #4834d4;
+      --color-neon: #00cec9;
+      --color-neon-light: #81ecec;
+      --color-hot: #fd79a8;
+      --color-hot-light: #fab1a0;
+      --color-surface: #0a0a0f;
+      --color-surface-card: #12121e;
+      --color-surface-raised: #1a1a2e;
+    }
+  </style>
+
+  <style>
+    /* Prevent Alpine FOUC */
+    [x-cloak] { display: none !important; }
+    /* Fallback dark background to prevent white flash */
+    body { background: #0a0a0f; }
+
+    /* Gradient text utility */
+    .text-gradient {
+      background: linear-gradient(135deg, #6c5ce7, #00cec9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .text-gradient-pink {
+      background: linear-gradient(135deg, #fd79a8, #e17055);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Glow effects */
+    .glow-purple { box-shadow: 0 0 16px rgba(108,92,231,0.4), inset 0 0 8px rgba(108,92,231,0.15); }
+    .glow-cyan   { box-shadow: 0 0 16px rgba(0,206,201,0.4), inset 0 0 8px rgba(0,206,201,0.15); }
+    .glow-pink   { box-shadow: 0 0 16px rgba(253,121,168,0.4), inset 0 0 8px rgba(253,121,168,0.15); }
+
+    /* Animations */
+    @keyframes glow-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    @keyframes voice-wave {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    @keyframes rgb-spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes glow-drift {
+      0%   { transform: translate(0, 0) rotate(0deg); }
+      100% { transform: translate(30px, -20px) rotate(3deg); }
+    }
+    @keyframes macro-glow {
+      0%, 100% { box-shadow: 0 0 0 rgba(0,206,201,0); }
+      50%      { box-shadow: 0 0 18px rgba(0,206,201,0.25); }
+    }
+
+    .animate-glow-pulse { animation: glow-pulse 2.5s ease-in-out infinite; }
+    .animate-voice-wave { animation: voice-wave 1.2s ease-in-out infinite; }
+    .animate-rgb-spin   { animation: rgb-spin 4s linear infinite; }
+    .animate-glow-drift { animation: glow-drift 12s ease-in-out infinite alternate; }
+    .animate-macro-glow { animation: macro-glow 3s ease-in-out infinite; }
+
+    /* Hero background radials */
+    .hero-bg::before {
+      content: '';
+      position: absolute;
+      inset: -50%;
+      background: radial-gradient(ellipse at 30% 50%, rgba(108,92,231,0.18) 0%, transparent 55%),
+                  radial-gradient(ellipse at 70% 50%, rgba(0,206,201,0.14) 0%, transparent 55%);
+      animation: glow-drift 12s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+
+    /* Preline accordion overrides for dark theme */
+    .hs-accordion.active .hs-accordion-toggle .icon-plus { display: none; }
+    .hs-accordion.active .hs-accordion-toggle .icon-minus { display: block; }
+    .hs-accordion:not(.active) .hs-accordion-toggle .icon-minus { display: none; }
+
+    /* htmx loading indicator */
+    .htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }
+    .htmx-request .htmx-indicator,
+    .htmx-request.htmx-indicator { opacity: 1; }
+
+    /* Tailwind dynamic class safelist (ensures CSS generation) */
+    .hidden-safelist {
+      opacity: 0; opacity: 100;
+      translate: 0; translate: 0 2rem;
+    }
+  </style>
+</head>
+
+<body x-data class="bg-surface text-gray-200 antialiased overflow-x-hidden">
+
+<!-- ======================== Alpine Store Init ======================== -->
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.store('app', {
+      lang: 'zh',
+      t(zh, en) { return this.lang === 'zh' ? zh : en; }
+    });
+    // Update document title & lang attribute reactively
+    Alpine.effect(() => {
+      const lang = Alpine.store('app').lang;
+      document.title = lang === 'zh'
+        ? 'Claw Keyboard - AI 时代的键盘'
+        : 'Claw Keyboard - The Keyboard for the AI Era';
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    });
+  });
+</script>
+
+
+<!-- ======================== NAV ======================== -->
+<header class="fixed top-0 inset-x-0 z-50 backdrop-blur-xl bg-surface/80 border-b border-white/[0.06]">
+  <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <!-- Logo -->
+    <a href="#" class="text-xl font-extrabold tracking-tight">
+      <span class="text-gradient">CLAW</span>
+      <span class="text-gray-400 font-normal ml-1">KEYBOARD</span>
+    </a>
+
+    <!-- Desktop Nav -->
+    <div class="hidden md:flex items-center gap-8">
+      <a href="#features" class="text-sm text-gray-400 hover:text-white transition"
+         x-text="$store.app.t('核心特性', 'Features')">核心特性</a>
+      <a href="#details" class="text-sm text-gray-400 hover:text-white transition"
+         x-text="$store.app.t('深入了解', 'Details')">深入了解</a>
+      <a href="#workflow" class="text-sm text-gray-400 hover:text-white transition"
+         x-text="$store.app.t('工作流', 'Workflow')">工作流</a>
+      <a href="#specs" class="text-sm text-gray-400 hover:text-white transition"
+         x-text="$store.app.t('技术规格', 'Specs')">技术规格</a>
+
+      <!-- Language Switch -->
+      <div class="flex rounded-lg border border-claw/30 overflow-hidden">
+        <button class="px-3 py-1 text-xs font-medium transition"
+                :class="$store.app.lang==='zh' ? 'bg-claw text-white' : 'text-gray-400 hover:text-white'"
+                @click="$store.app.lang='zh'">中</button>
+        <button class="px-3 py-1 text-xs font-medium transition"
+                :class="$store.app.lang==='en' ? 'bg-claw text-white' : 'text-gray-400 hover:text-white'"
+                @click="$store.app.lang='en'">EN</button>
+      </div>
+    </div>
+
+    <!-- Mobile Toggle (Preline hs-collapse) -->
+    <div class="md:hidden flex items-center gap-3">
+      <div class="flex rounded-lg border border-claw/30 overflow-hidden">
+        <button class="px-2.5 py-1 text-xs font-medium transition"
+                :class="$store.app.lang==='zh' ? 'bg-claw text-white' : 'text-gray-400'"
+                @click="$store.app.lang='zh'">中</button>
+        <button class="px-2.5 py-1 text-xs font-medium transition"
+                :class="$store.app.lang==='en' ? 'bg-claw text-white' : 'text-gray-400'"
+                @click="$store.app.lang='en'">EN</button>
+      </div>
+      <button type="button"
+              class="hs-collapse-toggle p-2 rounded-lg border border-white/10 text-gray-400 hover:text-white transition"
+              id="hs-nav-toggle"
+              aria-expanded="false"
+              aria-controls="hs-nav-collapse"
+              aria-label="Toggle navigation"
+              data-hs-collapse="#hs-nav-collapse">
+        <svg class="hs-collapse-open:hidden w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+        <svg class="hs-collapse-open:block hidden w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Mobile Menu (Preline collapse) -->
+  <div id="hs-nav-collapse"
+       class="hs-collapse hidden overflow-hidden transition-all duration-300 md:hidden border-t border-white/[0.06]"
+       aria-labelledby="hs-nav-toggle">
+    <div class="flex flex-col gap-3 px-6 py-4 bg-surface-card">
+      <a href="#features" class="text-sm text-gray-400 hover:text-white transition"
+         x-text="$store.app.t('核心特性', 'Features')">核心特性</a>
+      <a href="#details" class="text-sm text-gray-400 hover:text-white transition"
+         x-text="$store.app.t('深入了解', 'Details')">深入了解</a>
+      <a href="#workflow" class="text-sm text-gray-400 hover:text-white transition"
+         x-text="$store.app.t('工作流', 'Workflow')">工作流</a>
+      <a href="#specs" class="text-sm text-gray-400 hover:text-white transition"
+         x-text="$store.app.t('技术规格', 'Specs')">技术规格</a>
+    </div>
+  </div>
+</header>
+
+
+<!-- ======================== HERO ======================== -->
+<section class="relative min-h-screen flex items-center justify-center text-center px-4 sm:px-6 pt-24 pb-16 hero-bg overflow-hidden">
+  <div class="relative z-10 max-w-4xl mx-auto">
+    <!-- Badge -->
+    <div class="inline-block px-4 py-1.5 rounded-full border border-claw/30 bg-claw/10 text-sm text-neon mb-8"
+         x-text="$store.app.t('AI 时代的键盘', 'The Keyboard for the AI Era')">AI 时代的键盘</div>
+
+    <!-- Headline -->
+    <h1 class="text-4xl sm:text-5xl lg:text-7xl font-extrabold tracking-tight leading-[1.1] mb-6">
+      <span x-show="$store.app.lang==='zh'">
+        用声音驱动<br><span class="text-gradient">AI 编程的未来</span>
+      </span>
+      <span x-show="$store.app.lang==='en'" x-cloak>
+        Voice-Driven<br><span class="text-gradient">Future of AI Coding</span>
+      </span>
+    </h1>
+
+    <!-- Subtitle -->
+    <p class="text-lg sm:text-xl text-gray-400 max-w-2xl mx-auto mb-10 leading-relaxed"
+       x-text="$store.app.t(
+         'Claw Keyboard 为 AI 编程时代重新定义键盘交互。语音优先、Agent 专属按键、智能 RGB 反馈 —— 让你与 AI 的协作如呼吸般自然。',
+         'Claw Keyboard redefines keyboard interaction for the AI coding era. Voice-first input, dedicated Agent keys, smart RGB feedback — making AI collaboration as natural as breathing.'
+       )">
+    </p>
+
+    <!-- CTAs -->
+    <div class="flex gap-4 justify-center flex-wrap">
+      <a href="#features"
+         class="px-7 py-3.5 rounded-xl font-semibold text-white bg-gradient-to-r from-claw to-neon shadow-lg shadow-claw/25 hover:shadow-claw/40 hover:-translate-y-0.5 transition-all">
+        <span x-text="$store.app.t('了解更多', 'Learn More')">了解更多</span>
+      </a>
+      <a href="#specs"
+         class="px-7 py-3.5 rounded-xl font-semibold border border-claw/40 bg-claw/[0.06] hover:bg-claw/15 hover:-translate-y-0.5 transition-all"
+         x-text="$store.app.t('技术规格', 'Tech Specs')">技术规格</a>
+    </div>
+
+    <!-- Keyboard Illustration -->
+    <div class="mt-16 max-w-2xl mx-auto select-none">
+      <!-- Row 1: Function -->
+      <div class="flex justify-center gap-1 mb-1">
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Esc</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F1</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F2</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F3</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F4</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F5</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F6</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F7</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F8</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F9</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F10</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F11</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F12</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border-claw text-claw text-[0.6rem] font-bold flex items-center justify-center glow-purple animate-glow-pulse border">MIC</div>
+      </div>
+      <!-- Row 2: Numbers -->
+      <div class="flex justify-center gap-1 mb-1">
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">`</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">1</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">2</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">3</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">4</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">5</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">6</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">7</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">8</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">9</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">0</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">-</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">=</div>
+        <div class="w-14 h-9 sm:w-16 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Bksp</div>
+      </div>
+      <!-- Row 3: QWER -->
+      <div class="flex justify-center gap-1 mb-1">
+        <div class="w-14 h-9 sm:w-16 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Tab</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Q</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">W</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">E</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">R</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">T</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Y</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">U</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">I</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">O</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">P</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">[</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">]</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">\</div>
+      </div>
+      <!-- Row 4: ASDF -->
+      <div class="flex justify-center gap-1 mb-1">
+        <div class="w-[4.2rem] h-9 sm:w-[4.8rem] sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Caps</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">A</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">S</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">D</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">F</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">G</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">H</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">J</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">K</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">L</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">;</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">'</div>
+        <div class="w-[4.2rem] h-9 sm:w-[4.8rem] sm:h-11 rounded-lg bg-surface-card border-neon text-neon text-[0.55rem] font-bold flex items-center justify-center glow-cyan animate-glow-pulse border" style="animation-delay:.5s">Agent</div>
+      </div>
+      <!-- Row 5: ZXCV -->
+      <div class="flex justify-center gap-1 mb-1">
+        <div class="w-[4.2rem] h-9 sm:w-[5.5rem] sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Shift</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Z</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">X</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">C</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">V</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">B</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">N</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">M</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">,</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">.</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">/</div>
+        <div class="w-[4.2rem] h-9 sm:w-[4.8rem] sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Shift</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border-hot text-hot text-[0.55rem] font-bold flex items-center justify-center glow-pink animate-glow-pulse border" style="animation-delay:1s">RGB</div>
+      </div>
+      <!-- Row 6: Bottom -->
+      <div class="flex justify-center gap-1">
+        <div class="w-12 h-9 sm:w-14 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Ctrl</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Win</div>
+        <div class="w-12 h-9 sm:w-14 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Alt</div>
+        <div class="w-40 h-9 sm:w-52 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Space</div>
+        <div class="w-12 h-9 sm:w-14 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Alt</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border-neon text-neon text-[0.55rem] font-bold flex items-center justify-center glow-cyan animate-glow-pulse border" style="animation-delay:.3s">Claw</div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-surface-card border-neon text-neon text-[0.55rem] font-bold flex items-center justify-center glow-cyan animate-glow-pulse border" style="animation-delay:.8s">Bot</div>
+        <div class="w-12 h-9 sm:w-14 sm:h-11 rounded-lg bg-surface-card border border-white/10 flex items-center justify-center text-[0.6rem] text-gray-500">Ctrl</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ======================== COMPATIBILITY BAR ======================== -->
+<div class="py-12 border-y border-white/[0.04]"
+     x-data="{ show: false }" x-intersect.once="show = true">
+  <div class="max-w-5xl mx-auto px-4 text-center transition-all duration-700"
+       :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+    <p class="text-xs uppercase tracking-[3px] text-gray-500 mb-6"
+       x-text="$store.app.t('深度适配', 'Deep Integration')">深度适配</p>
+    <div class="flex flex-wrap justify-center gap-3">
+      <span class="px-4 py-2 rounded-xl bg-surface-card border border-white/[0.06] text-sm text-gray-400 hover:text-white hover:border-claw/30 transition cursor-default">OpenClaw</span>
+      <span class="px-4 py-2 rounded-xl bg-surface-card border border-white/[0.06] text-sm text-gray-400 hover:text-white hover:border-claw/30 transition cursor-default">Claude Code</span>
+      <span class="px-4 py-2 rounded-xl bg-surface-card border border-white/[0.06] text-sm text-gray-400 hover:text-white hover:border-claw/30 transition cursor-default">Codex CLI</span>
+      <span class="px-4 py-2 rounded-xl bg-surface-card border border-white/[0.06] text-sm text-gray-400 hover:text-white hover:border-claw/30 transition cursor-default">Cursor</span>
+      <span class="px-4 py-2 rounded-xl bg-surface-card border border-white/[0.06] text-sm text-gray-400 hover:text-white hover:border-claw/30 transition cursor-default">Windsurf</span>
+      <span class="px-4 py-2 rounded-xl bg-surface-card border border-white/[0.06] text-sm text-gray-400 hover:text-white hover:border-claw/30 transition cursor-default">VS Code</span>
+      <span class="px-4 py-2 rounded-xl bg-surface-card border border-white/[0.06] text-sm text-gray-400 hover:text-white hover:border-claw/30 transition cursor-default">JetBrains</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- ======================== FEATURES ======================== -->
+<section id="features" class="py-24 sm:py-32">
+  <!-- Section Header -->
+  <div class="text-center max-w-2xl mx-auto px-4 mb-16"
+       x-data="{ show: false }" x-intersect.once="show = true">
+    <div class="transition-all duration-700" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+      <span class="inline-block px-3 py-1 rounded-full bg-claw/10 text-claw-light text-xs font-semibold uppercase tracking-wider mb-4"
+            x-text="$store.app.t('核心特性', 'Core Features')">核心特性</span>
+      <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight mb-4"
+          x-text="$store.app.t('为 AI 协作而生的三大核心', 'Three Pillars for AI Collaboration')"></h2>
+      <p class="text-gray-400 text-lg"
+         x-text="$store.app.t('每一个设计决策，都围绕一个核心目标：让人与 AI Agent 的协作更高效、更自然。', 'Every design decision revolves around one goal: making human-AI collaboration more efficient and natural.')"></p>
+    </div>
+  </div>
+
+  <!-- Cards -->
+  <div class="max-w-6xl mx-auto px-4 grid grid-cols-1 md:grid-cols-3 gap-6">
+
+    <!-- Voice -->
+    <div class="group rounded-2xl bg-surface-card border border-white/[0.06] p-8 hover:border-claw/30 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
+         x-data="{ show: false }" x-intersect.once="show = true"
+         :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+      <div class="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-claw to-neon opacity-0 group-hover:opacity-100 transition"></div>
+      <div class="w-14 h-14 rounded-2xl bg-claw/10 flex items-center justify-center mb-6">
+        <svg class="w-7 h-7 text-claw" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/>
+        </svg>
+      </div>
+      <h3 class="text-xl font-bold mb-3" x-text="$store.app.t('语音优先驱动', 'Voice-First Input')"></h3>
+      <p class="text-gray-400 text-sm leading-relaxed mb-5"
+         x-text="$store.app.t(
+           '极致优化的语音输入体验，让你的双手从键盘中解放。一键唤醒语音，自然语言直达 AI Agent，思考与表达零延迟。',
+           'Optimized voice input that frees your hands. One-key activation, natural language directly to AI Agent, zero latency between thinking and expressing.'
+         )"></p>
+      <div class="flex flex-wrap gap-2">
+        <span class="px-2.5 py-1 rounded-md bg-claw/10 text-claw-light text-xs" x-text="$store.app.t('一键唤醒', 'One-Key Wake')"></span>
+        <span class="px-2.5 py-1 rounded-md bg-claw/10 text-claw-light text-xs" x-text="$store.app.t('语音转指令', 'Voice-to-CMD')"></span>
+        <span class="px-2.5 py-1 rounded-md bg-claw/10 text-claw-light text-xs" x-text="$store.app.t('降噪优化', 'Noise Cancel')"></span>
+      </div>
+    </div>
+
+    <!-- Agent Keys -->
+    <div class="group rounded-2xl bg-surface-card border border-white/[0.06] p-8 hover:border-neon/30 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
+         x-data="{ show: false }" x-intersect.once="show = true"
+         :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'"
+         style="transition-delay: 100ms">
+      <div class="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-neon to-emerald-400 opacity-0 group-hover:opacity-100 transition"></div>
+      <div class="w-14 h-14 rounded-2xl bg-neon/10 flex items-center justify-center mb-6">
+        <svg class="w-7 h-7 text-neon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z"/>
+        </svg>
+      </div>
+      <h3 class="text-xl font-bold mb-3" x-text="$store.app.t('Agent 专属按键', 'Dedicated Agent Keys')"></h3>
+      <p class="text-gray-400 text-sm leading-relaxed mb-5"
+         x-text="$store.app.t(
+           '将 Claw / Agent / Bot 的常用操作独立成物理按键。确认、拒绝、重试、切换上下文 —— 一键直达，减少大脑负担。',
+           'Common Claw / Agent / Bot operations mapped to dedicated keys. Confirm, reject, retry, switch context — one key away, reducing cognitive load.'
+         )"></p>
+      <div class="flex flex-wrap gap-2">
+        <span class="px-2.5 py-1 rounded-md bg-neon/10 text-neon-light text-xs" x-text="$store.app.t('物理专属键', 'Physical Keys')"></span>
+        <span class="px-2.5 py-1 rounded-md bg-neon/10 text-neon-light text-xs" x-text="$store.app.t('减少认知负担', 'Low Load')"></span>
+        <span class="px-2.5 py-1 rounded-md bg-neon/10 text-neon-light text-xs" x-text="$store.app.t('可编程宏', 'Programmable')"></span>
+      </div>
+    </div>
+
+    <!-- RGB -->
+    <div class="group rounded-2xl bg-surface-card border border-white/[0.06] p-8 hover:border-hot/30 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
+         x-data="{ show: false }" x-intersect.once="show = true"
+         :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'"
+         style="transition-delay: 200ms">
+      <div class="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-hot to-orange-400 opacity-0 group-hover:opacity-100 transition"></div>
+      <div class="w-14 h-14 rounded-2xl bg-hot/10 flex items-center justify-center mb-6">
+        <svg class="w-7 h-7 text-hot" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18"/>
+        </svg>
+      </div>
+      <h3 class="text-xl font-bold mb-3" x-text="$store.app.t('RGB 智能反馈', 'Smart RGB Feedback')"></h3>
+      <p class="text-gray-400 text-sm leading-relaxed mb-5"
+         x-text="$store.app.t(
+           'Agent 可通过协议控制键盘 RGB 灯效和宏按键，构建全新的通知反馈机制。不看屏幕也能感知 AI 状态。',
+           'Agents control keyboard RGB and macro keys via protocol. Sense AI status without looking at the screen — thinking, done, or error.'
+         )"></p>
+      <div class="flex flex-wrap gap-2">
+        <span class="px-2.5 py-1 rounded-md bg-hot/10 text-hot-light text-xs" x-text="$store.app.t('状态灯效', 'Status Lights')"></span>
+        <span class="px-2.5 py-1 rounded-md bg-hot/10 text-hot-light text-xs" x-text="$store.app.t('自定义颜色', 'Custom Color')"></span>
+        <span class="px-2.5 py-1 rounded-md bg-hot/10 text-hot-light text-xs" x-text="$store.app.t('开放协议', 'Open Protocol')"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ======================== DETAILS ======================== -->
+<section id="details" class="py-24 sm:py-32 bg-surface-card/50">
+  <div class="max-w-6xl mx-auto px-4 space-y-32">
+
+    <!-- Detail 1: Voice -->
+    <div class="flex flex-col lg:flex-row gap-12 lg:gap-20 items-center"
+         x-data="{ show: false }" x-intersect.once="show = true">
+      <div class="flex-1 transition-all duration-700" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <span class="inline-block px-3 py-1 rounded-full bg-claw/10 text-claw-light text-xs font-semibold uppercase tracking-wider mb-4"
+              x-text="$store.app.t('语音驱动', 'Voice-Driven')"></span>
+        <h3 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-4"
+            x-text="$store.app.t('说出你的想法，AI 立刻执行', 'Speak Your Mind, AI Executes Instantly')"></h3>
+        <p class="text-gray-400 leading-relaxed mb-6"
+           x-text="$store.app.t(
+             '传统键盘为打字设计，但在 AI 时代，你更多时候是在「对话」。Claw Keyboard 将语音输入提升为一等公民：',
+             'Traditional keyboards are for typing, but in the AI era you\'re mostly conversing. Claw Keyboard makes voice input first-class:'
+           )"></p>
+        <ul class="space-y-3">
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-claw font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('专属 MIC 键，一键启停语音输入', 'Dedicated MIC key for one-touch voice toggle')"></span>
+          </li>
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-claw font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('硬件级降噪优化，嘈杂环境也能精准识别', 'Hardware-level noise reduction for precise recognition anywhere')"></span>
+          </li>
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-claw font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('语音指令直通 Claude Code / Codex', 'Voice commands go straight to Claude Code / Codex')"></span>
+          </li>
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-claw font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('支持语音宏：常用指令一句话搞定', 'Voice macros: common commands done with one phrase')"></span>
+          </li>
+        </ul>
+      </div>
+      <div class="flex-1 w-full transition-all duration-700 delay-200" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <div class="aspect-[4/3] rounded-2xl border border-claw/15 bg-gradient-to-br from-claw/[0.06] to-neon/[0.04] flex items-center justify-center">
+          <div class="flex gap-1.5 items-center h-20">
+            <div class="w-1.5 rounded-full bg-claw animate-voice-wave" style="height:20px"></div>
+            <div class="w-1.5 rounded-full bg-claw/80 animate-voice-wave" style="height:40px;animation-delay:.1s"></div>
+            <div class="w-1.5 rounded-full bg-claw/60 animate-voice-wave" style="height:55px;animation-delay:.2s"></div>
+            <div class="w-1.5 rounded-full bg-neon animate-voice-wave" style="height:70px;animation-delay:.3s"></div>
+            <div class="w-1.5 rounded-full bg-neon/80 animate-voice-wave" style="height:50px;animation-delay:.15s"></div>
+            <div class="w-1.5 rounded-full bg-neon/60 animate-voice-wave" style="height:65px;animation-delay:.35s"></div>
+            <div class="w-1.5 rounded-full bg-claw animate-voice-wave" style="height:45px;animation-delay:.25s"></div>
+            <div class="w-1.5 rounded-full bg-claw/70 animate-voice-wave" style="height:30px;animation-delay:.4s"></div>
+            <div class="w-1.5 rounded-full bg-neon animate-voice-wave" style="height:60px;animation-delay:.05s"></div>
+            <div class="w-1.5 rounded-full bg-neon/70 animate-voice-wave" style="height:35px;animation-delay:.45s"></div>
+            <div class="w-1.5 rounded-full bg-claw/50 animate-voice-wave" style="height:25px;animation-delay:.5s"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detail 2: Agent Keys -->
+    <div class="flex flex-col lg:flex-row-reverse gap-12 lg:gap-20 items-center"
+         x-data="{ show: false }" x-intersect.once="show = true">
+      <div class="flex-1 transition-all duration-700" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <span class="inline-block px-3 py-1 rounded-full bg-neon/10 text-neon-light text-xs font-semibold uppercase tracking-wider mb-4"
+              x-text="$store.app.t('专属按键', 'Dedicated Keys')"></span>
+        <h3 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-4"
+            x-text="$store.app.t('告别 Ctrl+C/V 的时代', 'Beyond the Ctrl+C/V Era')"></h3>
+        <p class="text-gray-400 leading-relaxed mb-6"
+           x-text="$store.app.t(
+             '当 AI Agent 成为你的编程伙伴，你需要的不再只是字母和快捷键。Claw Keyboard 为 Agent 交互设计了独立按键区：',
+             'When AI Agent becomes your coding partner, you need more than letters and shortcuts. Claw Keyboard features a dedicated Agent zone:'
+           )"></p>
+        <ul class="space-y-3">
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-neon font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('Claw 键：一键唤起 / 聚焦 AI Agent 面板', 'Claw Key: Summon / focus AI Agent panel')"></span>
+          </li>
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-neon font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('Agent 键：确认 / 拒绝 / 重试 AI 建议', 'Agent Key: Confirm / reject / retry AI suggestions')"></span>
+          </li>
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-neon font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('Bot 键：快速切换 Agent 上下文和模式', 'Bot Key: Switch Agent context and mode')"></span>
+          </li>
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-neon font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('全部按键支持宏编程，适配你的工作流', 'All keys support macro programming for your workflow')"></span>
+          </li>
+        </ul>
+      </div>
+      <div class="flex-1 w-full transition-all duration-700 delay-200" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <div class="aspect-[4/3] rounded-2xl border border-neon/15 bg-gradient-to-br from-neon/[0.06] to-emerald-500/[0.04] flex items-center justify-center p-6">
+          <div class="grid grid-cols-3 gap-3 w-full max-w-[240px]">
+            <div class="aspect-square rounded-xl border border-neon/25 bg-neon/[0.06] flex flex-col items-center justify-center gap-1.5 animate-macro-glow">
+              <span class="text-xl">&#x1F9BE;</span><span class="text-[0.65rem] text-neon">Claw</span>
+            </div>
+            <div class="aspect-square rounded-xl border border-neon/25 bg-neon/[0.06] flex flex-col items-center justify-center gap-1.5 animate-macro-glow" style="animation-delay:.5s">
+              <span class="text-xl">&#x2705;</span>
+              <span class="text-[0.65rem] text-neon" x-text="$store.app.t('确认', 'OK')"></span>
+            </div>
+            <div class="aspect-square rounded-xl border border-neon/25 bg-neon/[0.06] flex flex-col items-center justify-center gap-1.5 animate-macro-glow" style="animation-delay:1s">
+              <span class="text-xl">&#x274C;</span>
+              <span class="text-[0.65rem] text-neon" x-text="$store.app.t('拒绝', 'Reject')"></span>
+            </div>
+            <div class="aspect-square rounded-xl border border-neon/25 bg-neon/[0.06] flex flex-col items-center justify-center gap-1.5 animate-macro-glow" style="animation-delay:1.5s">
+              <span class="text-xl">&#x1F504;</span>
+              <span class="text-[0.65rem] text-neon" x-text="$store.app.t('重试', 'Retry')"></span>
+            </div>
+            <div class="aspect-square rounded-xl border border-neon/25 bg-neon/[0.06] flex flex-col items-center justify-center gap-1.5 animate-macro-glow" style="animation-delay:2s">
+              <span class="text-xl">&#x1F916;</span><span class="text-[0.65rem] text-neon">Agent</span>
+            </div>
+            <div class="aspect-square rounded-xl border border-neon/25 bg-neon/[0.06] flex flex-col items-center justify-center gap-1.5 animate-macro-glow" style="animation-delay:2.5s">
+              <span class="text-xl">&#x1F4AC;</span><span class="text-[0.65rem] text-neon">Bot</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detail 3: RGB Feedback -->
+    <div class="flex flex-col lg:flex-row gap-12 lg:gap-20 items-center"
+         x-data="{ show: false }" x-intersect.once="show = true">
+      <div class="flex-1 transition-all duration-700" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <span class="inline-block px-3 py-1 rounded-full bg-hot/10 text-hot-light text-xs font-semibold uppercase tracking-wider mb-4"
+              x-text="$store.app.t('智能反馈', 'Smart Feedback')"></span>
+        <h3 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-4"
+            x-text="$store.app.t('键盘成为 AI 的表达窗口', 'Your Keyboard Becomes AI\'s Expression Window')"></h3>
+        <p class="text-gray-400 leading-relaxed mb-6"
+           x-text="$store.app.t(
+             '通过开放的驱动协议，Claw / Agent / Bot 可直接控制键盘 RGB 灯效与宏按键，构建前所未有的人机反馈通道：',
+             'Through an open protocol, Claw / Agent / Bot directly control RGB lighting and macros — an unprecedented feedback channel:'
+           )"></p>
+        <ul class="space-y-3">
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-hot font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('紫色呼吸灯 = AI 正在思考', 'Purple breathing = AI is thinking')"></span>
+          </li>
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-hot font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('青色常亮 = 任务完成，等待确认', 'Cyan solid = Task complete, awaiting confirm')"></span>
+          </li>
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-hot font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('红色闪烁 = 出错，需要注意', 'Red flash = Error, needs attention')"></span>
+          </li>
+          <li class="flex items-start gap-3 text-gray-400">
+            <span class="mt-1 text-hot font-mono font-bold">&gt;</span>
+            <span x-text="$store.app.t('自定义灯效映射，适配任何 AI 工作流', 'Custom lighting maps for any AI workflow')"></span>
+          </li>
+        </ul>
+      </div>
+      <div class="flex-1 w-full transition-all duration-700 delay-200" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <div class="aspect-[4/3] rounded-2xl border border-hot/15 bg-gradient-to-br from-hot/[0.06] to-orange-500/[0.04] flex items-center justify-center">
+          <div class="flex flex-col items-center gap-6">
+            <!-- RGB ring -->
+            <div class="w-28 h-28 relative animate-rgb-spin">
+              <div class="absolute inset-0 rounded-full" style="background:conic-gradient(#6c5ce7,#00cec9,#fd79a8,#e17055,#fdcb6e,#55efc4,#6c5ce7);mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 5px));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 5px))"></div>
+              <div class="absolute inset-4 rounded-full bg-surface-card flex items-center justify-center">
+                <svg class="w-8 h-8 text-hot" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18"/>
+                </svg>
+              </div>
+            </div>
+            <!-- Status indicators -->
+            <div class="flex gap-3">
+              <span class="px-3 py-1.5 rounded-lg text-xs font-medium bg-claw/15 text-claw-light border border-claw/25"
+                    x-text="$store.app.t('思考中', 'Thinking')"></span>
+              <span class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neon/15 text-neon-light border border-neon/25"
+                    x-text="$store.app.t('已完成', 'Done')"></span>
+              <span class="px-3 py-1.5 rounded-lg text-xs font-medium bg-hot/15 text-hot-light border border-hot/25"
+                    x-text="$store.app.t('出错', 'Error')"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ======================== WORKFLOW ======================== -->
+<section id="workflow" class="py-24 sm:py-32">
+  <div class="text-center max-w-2xl mx-auto px-4 mb-16"
+       x-data="{ show: false }" x-intersect.once="show = true">
+    <div class="transition-all duration-700" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+      <span class="inline-block px-3 py-1 rounded-full bg-claw/10 text-claw-light text-xs font-semibold uppercase tracking-wider mb-4"
+            x-text="$store.app.t('工作流', 'Workflow')"></span>
+      <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight mb-4"
+          x-text="$store.app.t('全新的 AI 编程体验', 'A New AI Coding Experience')"></h2>
+      <p class="text-gray-400 text-lg"
+         x-text="$store.app.t('从唤醒到反馈，每一步都经过精心设计', 'From activation to feedback, every step is carefully designed')"></p>
+    </div>
+  </div>
+
+  <div class="max-w-3xl mx-auto px-4 relative"
+       x-data="{ show: false }" x-intersect.once="show = true">
+    <!-- Timeline line -->
+    <div class="absolute left-7 sm:left-8 top-0 bottom-0 w-px bg-gradient-to-b from-claw via-neon to-hot"></div>
+
+    <!-- Step 1 -->
+    <div class="flex gap-6 sm:gap-8 py-8 relative transition-all duration-700"
+         :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+      <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-claw/15 border-2 border-claw flex items-center justify-center flex-shrink-0 z-10">
+        <svg class="w-6 h-6 text-claw" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/>
+        </svg>
+      </div>
+      <div class="pt-2">
+        <h4 class="text-lg font-bold mb-2" x-text="$store.app.t('1. 按下 MIC 键，说出需求', '1. Press MIC, Speak Your Need')"></h4>
+        <p class="text-gray-400 text-sm leading-relaxed">
+          <span x-show="$store.app.lang==='zh'">「帮我重构这个函数，使用 async/await 模式」—— 自然语言，直达 AI Agent</span>
+          <span x-show="$store.app.lang==='en'" x-cloak>"Refactor this function using async/await" — natural language, straight to AI Agent</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="flex gap-6 sm:gap-8 py-8 relative transition-all duration-700 delay-150"
+         :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+      <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-claw/15 border-2 border-claw-light flex items-center justify-center flex-shrink-0 z-10">
+        <svg class="w-6 h-6 text-claw-light" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18"/>
+        </svg>
+      </div>
+      <div class="pt-2">
+        <h4 class="text-lg font-bold mb-2" x-text="$store.app.t('2. RGB 紫色呼吸 —— AI 正在思考', '2. Purple Breathing — AI is Thinking')"></h4>
+        <p class="text-gray-400 text-sm leading-relaxed"
+           x-text="$store.app.t('无需盯着屏幕等待，键盘灯效告诉你 Agent 的实时状态', 'No need to stare at the screen — keyboard lighting tells you Agent status in real-time')"></p>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="flex gap-6 sm:gap-8 py-8 relative transition-all duration-700 delay-300"
+         :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+      <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-neon/15 border-2 border-neon flex items-center justify-center flex-shrink-0 z-10">
+        <svg class="w-6 h-6 text-neon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+        </svg>
+      </div>
+      <div class="pt-2">
+        <h4 class="text-lg font-bold mb-2" x-text="$store.app.t('3. 青色常亮 —— 任务完成', '3. Cyan Solid — Task Complete')"></h4>
+        <p class="text-gray-400 text-sm leading-relaxed"
+           x-text="$store.app.t('键盘变为青色，一目了然。按下 Agent 键快速审查和确认', 'Keyboard turns cyan — crystal clear. Press Agent key to review and confirm')"></p>
+      </div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="flex gap-6 sm:gap-8 py-8 relative transition-all duration-700 delay-[450ms]"
+         :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+      <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-hot/15 border-2 border-hot flex items-center justify-center flex-shrink-0 z-10">
+        <svg class="w-6 h-6 text-hot" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.59 14.37a6 6 0 01-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 006.16-12.12A14.98 14.98 0 009.631 8.41m5.96 5.96a14.926 14.926 0 01-5.841 2.58m-.119-8.54a6 6 0 00-7.381 5.84h4.8m2.581-5.84a14.927 14.927 0 00-2.58 5.84m2.699 2.7c-.103.021-.207.041-.311.06a15.09 15.09 0 01-2.448-2.448 14.9 14.9 0 01.06-.312m-2.24 2.39a4.493 4.493 0 00-1.757 4.306 4.493 4.493 0 004.306-1.758M16.5 9a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/>
+        </svg>
+      </div>
+      <div class="pt-2">
+        <h4 class="text-lg font-bold mb-2" x-text="$store.app.t('4. 一键确认，继续下一个任务', '4. One-Key Confirm, On to the Next')"></h4>
+        <p class="text-gray-400 text-sm leading-relaxed"
+           x-text="$store.app.t('按下确认键接受修改，或按重试键要求调整。全程无需触碰鼠标', 'Press confirm to accept, or retry to adjust. No mouse needed throughout')"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ======================== SPECS (htmx) ======================== -->
+<section id="specs" class="py-24 sm:py-32 bg-surface-card/50">
+  <div class="max-w-4xl mx-auto px-4">
+    <div class="text-center mb-12"
+         x-data="{ show: false }" x-intersect.once="show = true">
+      <div class="transition-all duration-700" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <span class="inline-block px-3 py-1 rounded-full bg-claw/10 text-claw-light text-xs font-semibold uppercase tracking-wider mb-4"
+              x-text="$store.app.t('技术规格', 'Tech Specs')"></span>
+        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight mb-4"
+            x-text="$store.app.t('硬件参数', 'Hardware Specifications')"></h2>
+        <p class="text-gray-400 text-lg mb-8"
+           x-text="$store.app.t('点击加载详细技术规格', 'Click to load detailed specifications')"></p>
+        <!-- htmx: load specs partial on click -->
+        <button class="px-6 py-3 rounded-xl font-semibold border border-claw/40 bg-claw/[0.06] hover:bg-claw/15 transition-all"
+                hx-get="partials/specs.html"
+                hx-target="#specs-content"
+                hx-swap="innerHTML transition:true"
+                hx-trigger="click once"
+                x-text="$store.app.t('加载规格参数', 'Load Specifications')">
+        </button>
+        <span class="htmx-indicator ml-3 text-sm text-gray-500">Loading...</span>
+      </div>
+    </div>
+
+    <!-- htmx target: specs load here -->
+    <div id="specs-content" class="transition-all duration-500"></div>
+  </div>
+</section>
+
+
+<!-- ======================== FAQ (Preline Accordion) ======================== -->
+<section class="py-24 sm:py-32">
+  <div class="max-w-3xl mx-auto px-4">
+    <div class="text-center mb-12"
+         x-data="{ show: false }" x-intersect.once="show = true">
+      <div class="transition-all duration-700" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <span class="inline-block px-3 py-1 rounded-full bg-claw/10 text-claw-light text-xs font-semibold uppercase tracking-wider mb-4">FAQ</span>
+        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight"
+            x-text="$store.app.t('常见问题', 'Frequently Asked Questions')"></h2>
+      </div>
+    </div>
+
+    <!-- Preline Accordion -->
+    <div class="hs-accordion-group space-y-4"
+         x-data="{ show: false }" x-intersect.once="show = true">
+
+      <div class="hs-accordion active rounded-xl border border-white/[0.06] bg-surface-card overflow-hidden transition-all duration-500"
+           :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'"
+           id="hs-faq-1">
+        <button class="hs-accordion-toggle w-full flex items-center justify-between px-6 py-4 text-left text-white font-semibold hover:text-claw-light transition"
+                aria-expanded="true" aria-controls="hs-faq-collapse-1">
+          <span x-text="$store.app.t('Claw Keyboard 支持哪些 AI 工具？', 'Which AI tools does Claw Keyboard support?')"></span>
+          <svg class="hs-accordion-active:hidden w-5 h-5 text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v12m6-6H6"/></svg>
+          <svg class="hs-accordion-active:block hidden w-5 h-5 text-claw flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 12H6"/></svg>
+        </button>
+        <div id="hs-faq-collapse-1" class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300" role="region" aria-labelledby="hs-faq-1">
+          <p class="px-6 pb-5 text-gray-400 text-sm leading-relaxed"
+             x-text="$store.app.t(
+               '深度适配 OpenClaw、Claude Code、Codex CLI，同时兼容 Cursor、Windsurf、VS Code、JetBrains 等主流 AI IDE。Agent 专属按键可通过宏编程适配任何工具的快捷键。',
+               'Deep integration with OpenClaw, Claude Code, Codex CLI. Also compatible with Cursor, Windsurf, VS Code, JetBrains, and more. Agent keys are macro-programmable to match any tool\'s shortcuts.'
+             )"></p>
+        </div>
+      </div>
+
+      <div class="hs-accordion rounded-xl border border-white/[0.06] bg-surface-card overflow-hidden transition-all duration-500 delay-100"
+           :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'"
+           id="hs-faq-2">
+        <button class="hs-accordion-toggle w-full flex items-center justify-between px-6 py-4 text-left text-white font-semibold hover:text-claw-light transition"
+                aria-expanded="false" aria-controls="hs-faq-collapse-2">
+          <span x-text="$store.app.t('语音输入需要安装额外软件吗？', 'Does voice input require additional software?')"></span>
+          <svg class="hs-accordion-active:hidden w-5 h-5 text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v12m6-6H6"/></svg>
+          <svg class="hs-accordion-active:block hidden w-5 h-5 text-claw flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 12H6"/></svg>
+        </button>
+        <div id="hs-faq-collapse-2" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" role="region" aria-labelledby="hs-faq-2">
+          <p class="px-6 pb-5 text-gray-400 text-sm leading-relaxed"
+             x-text="$store.app.t(
+               '键盘内置双 MEMS 麦克风和硬件 DSP 降噪模块。按下 MIC 键即可激活语音输入，通过 USB HID 协议将语音数据传输至主机端，由配套驱动完成语音识别和 AI 指令分发。',
+               'The keyboard has built-in dual MEMS microphones and hardware DSP noise cancellation. Press the MIC key to activate voice input — audio data is sent via USB HID to the host, where the companion driver handles speech recognition and AI command dispatch.'
+             )"></p>
+        </div>
+      </div>
+
+      <div class="hs-accordion rounded-xl border border-white/[0.06] bg-surface-card overflow-hidden transition-all duration-500 delay-200"
+           :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'"
+           id="hs-faq-3">
+        <button class="hs-accordion-toggle w-full flex items-center justify-between px-6 py-4 text-left text-white font-semibold hover:text-claw-light transition"
+                aria-expanded="false" aria-controls="hs-faq-collapse-3">
+          <span x-text="$store.app.t('RGB 反馈机制如何与 AI Agent 对接？', 'How does RGB feedback connect to AI Agents?')"></span>
+          <svg class="hs-accordion-active:hidden w-5 h-5 text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v12m6-6H6"/></svg>
+          <svg class="hs-accordion-active:block hidden w-5 h-5 text-claw flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 12H6"/></svg>
+        </button>
+        <div id="hs-faq-collapse-3" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" role="region" aria-labelledby="hs-faq-3">
+          <p class="px-6 pb-5 text-gray-400 text-sm leading-relaxed"
+             x-text="$store.app.t(
+               '键盘提供开放的 EP7 32-byte 驱动协议，支持通过 CMD 0xE7 控制单个 LED 的亮灭，CMD 0x07 配置全局灯效参数（亮度/颜色/模式/速度）。AI Agent 可通过主机端驱动 SDK 调用这些协议命令，实现实时状态反馈。',
+               'The keyboard provides an open EP7 32-byte driver protocol. CMD 0xE7 controls individual LED on/off, CMD 0x07 configures global lighting parameters (brightness, color, mode, speed). AI Agents call these protocol commands via the host-side driver SDK for real-time status feedback.'
+             )"></p>
+        </div>
+      </div>
+
+      <div class="hs-accordion rounded-xl border border-white/[0.06] bg-surface-card overflow-hidden transition-all duration-500 delay-300"
+           :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'"
+           id="hs-faq-4">
+        <button class="hs-accordion-toggle w-full flex items-center justify-between px-6 py-4 text-left text-white font-semibold hover:text-claw-light transition"
+                aria-expanded="false" aria-controls="hs-faq-collapse-4">
+          <span x-text="$store.app.t('支持无线连接吗？', 'Does it support wireless?')"></span>
+          <svg class="hs-accordion-active:hidden w-5 h-5 text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v12m6-6H6"/></svg>
+          <svg class="hs-accordion-active:block hidden w-5 h-5 text-claw flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 12H6"/></svg>
+        </button>
+        <div id="hs-faq-collapse-4" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" role="region" aria-labelledby="hs-faq-4">
+          <p class="px-6 pb-5 text-gray-400 text-sm leading-relaxed"
+             x-text="$store.app.t(
+               '支持三模连接：USB-C 有线、2.4GHz 无线和蓝牙 5.1。无线模式下键盘固件会每 2 秒通过 CMD 0xF2 同步状态数据（包括电池电量），并具备智能休眠和低功耗待机功能。',
+               'Tri-mode connectivity: USB-C wired, 2.4GHz wireless, and Bluetooth 5.1. In wireless mode, firmware syncs status data (including battery level) every 2 seconds via CMD 0xF2, with smart sleep and low-power standby.'
+             )"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ======================== CTA ======================== -->
+<section class="py-24 sm:py-32 relative overflow-hidden">
+  <!-- Background glow -->
+  <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full bg-claw/[0.08] blur-[100px] pointer-events-none"></div>
+
+  <div class="relative text-center max-w-2xl mx-auto px-4"
+       x-data="{ show: false }" x-intersect.once="show = true">
+    <div class="transition-all duration-700" :class="show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+      <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight mb-4"
+          x-text="$store.app.t('准备好迎接 AI 编程的新方式了吗？', 'Ready for a New Way of AI Coding?')"></h2>
+      <p class="text-gray-400 text-lg mb-10"
+         x-text="$store.app.t('Claw Keyboard —— 让每一次与 AI 的对话都更高效', 'Claw Keyboard — Making every AI conversation more efficient')"></p>
+      <div class="flex gap-4 justify-center flex-wrap">
+        <a href="#"
+           class="px-7 py-3.5 rounded-xl font-semibold text-white bg-gradient-to-r from-claw to-neon shadow-lg shadow-claw/25 hover:shadow-claw/40 hover:-translate-y-0.5 transition-all"
+           x-text="$store.app.t('GitHub 仓库', 'GitHub Repo')"></a>
+        <a href="#features"
+           class="px-7 py-3.5 rounded-xl font-semibold border border-claw/40 bg-claw/[0.06] hover:bg-claw/15 hover:-translate-y-0.5 transition-all"
+           x-text="$store.app.t('回到顶部', 'Back to Top')"></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ======================== FOOTER ======================== -->
+<footer class="border-t border-white/[0.06] py-10">
+  <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+    <a href="#" class="text-lg font-extrabold tracking-tight">
+      <span class="text-gradient">CLAW</span>
+      <span class="text-gray-500 font-normal ml-1">KEYBOARD</span>
+    </a>
+    <div class="flex gap-6">
+      <a href="#" class="text-sm text-gray-500 hover:text-white transition">GitHub</a>
+      <a href="#features" class="text-sm text-gray-500 hover:text-white transition"
+         x-text="$store.app.t('特性', 'Features')"></a>
+      <a href="docs/迅矽微电子键盘新驱动协议.md" class="text-sm text-gray-500 hover:text-white transition"
+         x-text="$store.app.t('驱动协议', 'Protocol')"></a>
+    </div>
+    <p class="text-sm text-gray-600">
+      &copy; 2025 Claw Keyboard.
+      <span x-text="$store.app.t('为 AI 时代而生。', 'Built for the AI era.')"></span>
+    </p>
+  </div>
+</footer>
+
+
+<!-- ======================== Preline UI JS ======================== -->
+<script src="https://cdn.jsdelivr.net/npm/preline@3/dist/preline.min.js"></script>
+<script>
+  // Re-init Preline after Alpine hydrates the DOM
+  document.addEventListener('alpine:initialized', () => {
+    setTimeout(() => {
+      if (window.HSStaticMethods) {
+        window.HSStaticMethods.autoInit();
+      }
+    }, 100);
+  });
+</script>
+
+</body>
+</html>

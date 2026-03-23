@@ -1,0 +1,47 @@
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-2">
+  <div class="rounded-xl border border-white/10 bg-white/5 p-5">
+    <h4 class="text-sm font-semibold text-claw-light mb-3 uppercase tracking-wider"
+        x-text="$store.app.lang==='zh' ? '连接与协议' : 'Connectivity'"></h4>
+    <ul class="space-y-2 text-sm text-gray-400">
+      <li class="flex justify-between"><span>USB</span><span class="text-gray-200">USB-C / HID</span></li>
+      <li class="flex justify-between"><span>Wireless</span><span class="text-gray-200">2.4 GHz / BLE 5.1</span></li>
+      <li class="flex justify-between"
+          x-text="$store.app.lang==='zh' ? '' : ''"
+          ><span x-text="$store.app.lang==='zh' ? '驱动协议' : 'Protocol'"></span><span class="text-gray-200">EP7 32-byte CMD</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '轮询速率' : 'Polling Rate'"></span><span class="text-gray-200">1000 Hz</span></li>
+    </ul>
+  </div>
+
+  <div class="rounded-xl border border-white/10 bg-white/5 p-5">
+    <h4 class="text-sm font-semibold text-neon-light mb-3 uppercase tracking-wider"
+        x-text="$store.app.lang==='zh' ? '按键与轴体' : 'Keys & Switches'"></h4>
+    <ul class="space-y-2 text-sm text-gray-400">
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '布局' : 'Layout'"></span><span class="text-gray-200">75% + Agent Zone</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '轴体' : 'Switches'"></span><span class="text-gray-200">RT 0.5mm Magnetic</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '宏按键' : 'Macro Keys'"></span><span class="text-gray-200">6 Programmable</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '层数' : 'Layers'"></span><span class="text-gray-200">4 (Normal / FN1~3)</span></li>
+    </ul>
+  </div>
+
+  <div class="rounded-xl border border-white/10 bg-white/5 p-5">
+    <h4 class="text-sm font-semibold text-hot-light mb-3 uppercase tracking-wider"
+        x-text="$store.app.lang==='zh' ? 'RGB 灯效' : 'RGB Lighting'"></h4>
+    <ul class="space-y-2 text-sm text-gray-400">
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '类型' : 'Type'"></span><span class="text-gray-200">Per-key RGB</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '灯效模式' : 'Effects'"></span><span class="text-gray-200">20+ Built-in</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? 'Agent 控制' : 'Agent Ctrl'"></span><span class="text-gray-200">CMD 0xE7 / 0x07</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '音频同步' : 'Audio Sync'"></span><span class="text-gray-200">HSV Real-time</span></li>
+    </ul>
+  </div>
+
+  <div class="rounded-xl border border-white/10 bg-white/5 p-5">
+    <h4 class="text-sm font-semibold text-amber-300 mb-3 uppercase tracking-wider"
+        x-text="$store.app.lang==='zh' ? '语音模块' : 'Voice Module'"></h4>
+    <ul class="space-y-2 text-sm text-gray-400">
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '麦克风' : 'Microphone'"></span><span class="text-gray-200">Dual MEMS</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '降噪' : 'Noise Cancel'"></span><span class="text-gray-200">Hardware DSP</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '采样率' : 'Sample Rate'"></span><span class="text-gray-200">16 kHz / 16-bit</span></li>
+      <li class="flex justify-between"><span x-text="$store.app.lang==='zh' ? '唤醒' : 'Activation'"></span><span class="text-gray-200">MIC Key (Toggle)</span></li>
+    </ul>
+  </div>
+</div>
